@@ -28,7 +28,7 @@ export default function useResponseCache(
                 opertaion.typeName === payload.typeName &&
                 opertaion.fieldName === payload.fieldName;
 
-            const configByEffecting = caches.find(cache =>
+            const configByEffectings = caches.filter(cache =>
                 cache?.invalidate?.effectingOperations?.find(searchEffectingOperations),
             );
 
@@ -43,28 +43,30 @@ export default function useResponseCache(
             // @ts-expect-error
             payload.schema.executor = async (request: ExecutionRequest) => {
                 const invalidate = async () => {
-                    if (!configByEffecting?.invalidate?.effectingOperations) {
-                        return;
-                    }
+                    for (const configByEffecting of configByEffectings) {
+                        if (!configByEffecting?.invalidate?.effectingOperations) {
+                            return;
+                        }
 
-                    const effectingConfig =
-                        configByEffecting.invalidate.effectingOperations.find(
-                            searchEffectingOperations,
+                        const effectingConfig =
+                            configByEffecting.invalidate.effectingOperations.find(
+                                searchEffectingOperations,
+                            );
+                        if (!effectingConfig?.matchPrefix) {
+                            return;
+                        }
+
+                        const matchKey = generateKey(
+                            effectingConfig.matchPrefix,
+                            effectingConfig,
+                            payload,
+                            request,
                         );
-                    if (!effectingConfig?.matchPrefix) {
-                        return;
-                    }
 
-                    const matchKey = generateKey(
-                        effectingConfig.matchPrefix,
-                        effectingConfig,
-                        payload,
-                        request,
-                    );
-
-                    const matchKeys = await payload.context.cache.getKeysByPrefix(matchKey);
-                    for (const matchKey of matchKeys) {
-                        await payload.context.cache.delete(matchKey);
+                        const matchKeys = await payload.context.cache.getKeysByPrefix(matchKey);
+                        for (const matchKey of matchKeys) {
+                            await payload.context.cache.delete(matchKey);
+                        }
                     }
                 };
 
