@@ -63,6 +63,10 @@ export const generateKey = (
         info: payload.info,
     });
 
+    if (typeof evaluatedCacheKey !== 'string' || evaluatedCacheKey.length === 0) {
+        throw new Error('Response cache key must be a non-empty string');
+    }
+
     // Batch delegation invokes onDelegate for each key before the DataLoader
     // assembles the actual request. The captured payload.key alone therefore
     // cannot identify the batch response. Include the executed operation and
