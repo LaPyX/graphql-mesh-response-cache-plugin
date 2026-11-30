@@ -1,3 +1,4 @@
+import { print } from 'graphql';
 import { Md5 } from 'ts-md5';
 import { stringInterpolator } from '@graphql-mesh/string-interpolation';
 import { type OnDelegateHookPayload } from '@graphql-mesh/types';
@@ -62,9 +63,22 @@ export const generateKey = (
         info: payload.info,
     });
 
-    return (evaluatedCacheKey as string).toLowerCase();
+    if (typeof evaluatedCacheKey !== 'string' || evaluatedCacheKey.length === 0) {
+        throw new Error('Response cache key must be a non-empty string');
+    }
+
+    // Batch delegation invokes onDelegate for each key before the DataLoader
+    // assembles the actual request. The captured payload.key alone therefore
+    // cannot identify the batch response. Include the executed operation and
+    // its variables so different batches never share a cache entry.
+    const batchFingerprint =
+        payload.key && payload.argsFromKeys
+            ? `-batch-${hashObject([print(request.document), request.variables ?? {}])}`
+            : '';
+
+    return `${evaluatedCacheKey}${batchFingerprint}`.toLowerCase();
 };
 
 const hashObject = (value: any): string => {
-    return Md5.hashStr(JSON.stringify(value));
+    return Md5.hashStr(JSON.stringify(value) ?? 'null');
 };
